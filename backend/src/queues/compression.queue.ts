@@ -8,7 +8,15 @@ const redisConnection = new Redis(queueRedisOptions);
 const compressionQueue = new Queue(
     "compression",
     {
-        connection: redisConnection
+        connection: redisConnection,
+        defaultJobOptions: {
+            removeOnComplete: {
+                age: 24 * 60 * 60
+            },
+            removeOnFail: {
+                age: 3 * 24 * 60 * 60
+            }
+        }
     }
 )
 
@@ -16,6 +24,7 @@ compressionQueue.on("error", (error) => {
     console.error("Compression queue error:", error.message);
 });
 
+// centralizes redis error: i did not write ts tho
 export const withCompressionQueue = async <T>(operation: () => Promise<T>): Promise<T> => {
     const unavailable = () => new AppError("Compression service is currently unavailable", 503);
 
