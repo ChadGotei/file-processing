@@ -1,9 +1,12 @@
-import { Redis } from "ioredis";
+export const queueRedisOptions = {
+    host: "127.0.0.1",
+    port: 6379,
+    maxRetriesPerRequest: 1,
+    enableOfflineQueue: false,
+};
 
-const redisConnection = new Redis({
+export const workerRedisOptions = {
     host: "127.0.0.1",
     port: 6379,
     maxRetriesPerRequest: null,
-});
-
-export default redisConnection;
+};

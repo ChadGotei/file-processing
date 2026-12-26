@@ -5,7 +5,7 @@ import { asyncHandler } from "../utils/asyncHandler";
 export const getCompressionStatus = asyncHandler(async (req, res) => {
     const jobId = String(req.params.jobId);
 
-    const result = await getCompressionJobStatus(jobId);
+    const result = await getCompressionJobStatus(jobId, +req.user?.id);
 
     if (!result) {
         throw new AppError("Job not found", 404);

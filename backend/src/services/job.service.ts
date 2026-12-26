@@ -1,15 +1,13 @@
-import compressionQueue from "../queues/compression.queue";
+import compressionQueue, { withCompressionQueue } from "../queues/compression.queue";
 
-export const getCompressionJobStatus = async (jobId: string) => {
-    const job = await compressionQueue.getJob(jobId);
+export const getCompressionJobStatus = async (jobId: string, userId: number) => {
+    const job = await withCompressionQueue(() => compressionQueue.getJob(jobId));
 
-    if (!job) {
+    if (!job || job.data.userId !== userId) {
         return null;
     }
 
-    // console.log(job.stacktrace);
-
-    const state = await job.getState();
+    const state = await withCompressionQueue(() => job.getState());
 
     return {
         jobId: job.id,

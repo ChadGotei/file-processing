@@ -1,20 +1,11 @@
-import { and, eq, ilike, inArray, or, SQL, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, or, SQL } from "drizzle-orm";
 import { db } from "../db";
 import { files } from "../db/schema";
 import { AppError } from "../errors/AppError";
 import { uploadFileDto } from "../schemas/files.schema";
-import { deleteFromDrive, downloadFromDrive, renameFilenameFromDrive, uploadToDrive, uploadToDriveViaBuffer } from "./googleDrive.services";
+import { deleteFromDrive, renameFilenameFromDrive, uploadToDrive } from "./googleDrive.services";
 import { paginationMetadata } from "../utils/pagination";
 import { mimeToType } from "../utils/misc";
-import sharp from "sharp";
-import { streamToBuffer } from "../utils/streamToBuffer";
-
-type imageFormats = "jpeg" | "png" | "webp";
-const mimeToFormat: Record<string, imageFormats> = {
-    "image/jpeg": "jpeg",
-    "image/png": "png",
-    "image/webp": "webp",
-};
 
 export const uploadFileService = async (
     body: uploadFileDto,
@@ -99,9 +90,9 @@ export const getUserFiles = async (
         .from(files)
         .where(and(...conditions))
         .limit(limit)
-        .offset(offset);
+        .offset(offset)
+        .orderBy(desc(files.createdAt));
 };
-
 
 export const getSingleUserFile = async (userId: number, file_id: number) => {
     const [file] = await db
@@ -209,99 +200,6 @@ export const renameSingleUserFile = async (
         .where(eq(files.id, file_id));
 };
 
-
-//? image processing
-export const compressImage = async (
-    buffer: Buffer,
-    quality: number,
-    outputFormat: imageFormats
-): Promise<Buffer> => {
-
-    switch (outputFormat) {
-
-        case "jpeg":
-            return sharp(buffer)
-                .jpeg({ quality })
-                .toBuffer();
-
-        case "png":
-            return sharp(buffer)
-                .png({ quality })
-                .toBuffer();
-
-        case "webp":
-            return sharp(buffer)
-                .webp({ quality })
-                .toBuffer();
-
-        default:
-            throw new AppError("Unsupported image type", 400);
-            // return sharp(buffer).
-    }
-};
-
-export const compressSingleFile = async (
-    fileId: number,
-    userId: number,
-    quality: number,
-    format: imageFormats | undefined,
-    onProgress?: (progress: number) => Promise<void>
-) => {
-
-    const file = await getSingleUserFile(userId, fileId);
-    await onProgress?.(10);
-
-    if (!file.mimeType.startsWith("image")) {
-        throw new AppError(
-            "This functionality is only for images",
-            400
-        );
-    }
-
-    // to change the type of the file -> png to webp etc
-    const outputFormat = format ?? mimeToFormat[file.mimeType];
-
-    const downloadedFile = await downloadFromDrive(file.driveFileId);
-    await onProgress?.(30);
-
-    const buffer = await streamToBuffer(downloadedFile.data);
-    await onProgress?.(45);
-
-    // main thingy
-    const compressedBuffer = await compressImage(
-        buffer,
-        quality,
-        outputFormat
-    );
-    await onProgress?.(70);
-
-    const driveUploadedFile = await uploadToDriveViaBuffer(
-        compressedBuffer,
-        file.filename + "-compressed",
-        file.mimeType
-    );
-    await onProgress?.(90);
-
-    if (!driveUploadedFile.id || !driveUploadedFile.size) {
-        throw new AppError("Failed to upload compressed file", 500);
-    }
-
-    const [newCompressedFile] = await db
-        .insert(files)
-        .values({
-            ownerId: userId,
-            driveFileId: driveUploadedFile.id,
-            // filename: file.filename,
-            filename: file.filename + " Compressed",
-            mimeType: file.mimeType,
-            size: Number(driveUploadedFile.size),
-        })
-        .returning();
-
-    await onProgress?.(100);
-
-    return newCompressedFile;
-};
 
 
 //? Helpers -> adding an abstraction layer to make service function smaller

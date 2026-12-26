@@ -1,7 +1,6 @@
 import { Worker } from "bullmq";
-import redisConnection from "../config/redis";
-import { compressSingleFile } from "../services/file.services";
-import { AppError } from "../errors/AppError";
+import { workerRedisOptions } from "../config/redis";
+import { compressSingleFile } from "../services/compression.services";
 
 const compressionWorker = new Worker(
     "compression",
@@ -21,7 +20,7 @@ const compressionWorker = new Worker(
         return result;
     },
     {
-        connection: redisConnection
+        connection: workerRedisOptions
     }
 )
 
@@ -31,6 +30,10 @@ compressionWorker.on("completed", (job) => {
 
 compressionWorker.on("failed", (job, error) => {
     console.error(`Job ${job?.id} failed:`, error.message);
+});
+
+compressionWorker.on("error", (error) => {
+    console.error("Compression worker error:", error.message);
 });
 
 console.log("Compression worker started");

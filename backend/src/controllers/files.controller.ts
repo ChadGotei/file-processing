@@ -3,7 +3,7 @@ import { AppError } from "../errors/AppError";
 import { deleteMultipleUserFiles, deleteSingleUserFile, getSingleUserFile, getUserFiles, renameSingleUserFile, uploadFileService } from "../services/file.services";
 
 import { downloadFromDrive } from "../services/googleDrive.services";
-import compressionQueue from "../queues/compression.queue";
+import compressionQueue, { withCompressionQueue } from "../queues/compression.queue";
 
 import { getFileExtension } from "../utils/misc";
 import { getPagination } from "../utils/pagination";
@@ -140,7 +140,17 @@ export const renameSingleFile = asyncHandler(async (req, res) => {
 export const compressFile = asyncHandler(async (req, res) => {
     const body = req.body;
 
-    const job = await compressionQueue.add("compress-image", {
+    // if workers arent there then we can let frontend know
+    const workers = await withCompressionQueue(() => compressionQueue.getWorkers());
+
+    if (workers.length === 0) {
+        throw new AppError(
+            "Compression service is currently unavailable",
+            503
+        );
+    }
+
+    const job = await withCompressionQueue(() => compressionQueue.add("compress-image", {
         fileId: Number(req.params.fileId),
         userId: req.user!.id,
         quality: body.quality,
@@ -152,8 +162,7 @@ export const compressFile = asyncHandler(async (req, res) => {
             type: "exponential",
             delay: 1000
         }
-    }
-    );
+    }));
 
     res.status(202).json({
         message: "Compression job added successfully",
