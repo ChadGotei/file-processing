@@ -1,4 +1,4 @@
-import { and, eq, ilike, or, SQL, sql } from "drizzle-orm";
+import { and, eq, ilike, inArray, or, SQL, sql } from "drizzle-orm";
 import { db } from "../db";
 import { files } from "../db/schema";
 import { AppError } from "../errors/AppError";
@@ -155,6 +155,41 @@ export const deleteSingleUserFile = async (
         .where(eq(files.id, file.id));
 };
 
+// should be a transactions ig
+export const deleteMultipleUserFiles = async (
+    userId: number,
+    filesId: number[]
+) => {
+    const ids = [...new Set(filesId)];
+
+    if (!ids.length) return;
+
+    await db.transaction(async (tx) => {
+        const condition = and(
+            eq(files.ownerId, userId),
+            inArray(files.id, ids)
+        );
+
+        const userFiles = await tx
+            .select({
+                id: files.id,
+                driveId: files.driveFileId,
+            })
+            .from(files)
+            .where(condition)
+            .for("update");
+
+        if (userFiles.length !== ids.length) {
+            throw new AppError("One or more files are invalid", 400);
+        }
+
+        for (const file of userFiles) {
+            await deleteFromDrive(file.driveId);
+        }
+
+        await tx.delete(files).where(condition);
+    });
+};
 
 export const renameSingleUserFile = async (
     userId: number,
@@ -201,6 +236,7 @@ export const compressImage = async (
 
         default:
             throw new AppError("Unsupported image type", 400);
+            // return sharp(buffer).
     }
 };
 
@@ -208,10 +244,12 @@ export const compressSingleFile = async (
     fileId: number,
     userId: number,
     quality: number,
-    format: imageFormats | undefined
+    format: imageFormats | undefined,
+    onProgress?: (progress: number) => Promise<void>
 ) => {
 
     const file = await getSingleUserFile(userId, fileId);
+    await onProgress?.(10);
 
     if (!file.mimeType.startsWith("image")) {
         throw new AppError(
@@ -221,11 +259,13 @@ export const compressSingleFile = async (
     }
 
     // to change the type of the file -> png to webp etc
-    const outputFormat = format ?? mimeToFormat[file.mimeType];     
+    const outputFormat = format ?? mimeToFormat[file.mimeType];
 
     const downloadedFile = await downloadFromDrive(file.driveFileId);
+    await onProgress?.(30);
 
     const buffer = await streamToBuffer(downloadedFile.data);
+    await onProgress?.(45);
 
     // main thingy
     const compressedBuffer = await compressImage(
@@ -233,12 +273,14 @@ export const compressSingleFile = async (
         quality,
         outputFormat
     );
+    await onProgress?.(70);
 
     const driveUploadedFile = await uploadToDriveViaBuffer(
         compressedBuffer,
-        file.filename,
+        file.filename + "-compressed",
         file.mimeType
     );
+    await onProgress?.(90);
 
     if (!driveUploadedFile.id || !driveUploadedFile.size) {
         throw new AppError("Failed to upload compressed file", 500);
@@ -249,16 +291,17 @@ export const compressSingleFile = async (
         .values({
             ownerId: userId,
             driveFileId: driveUploadedFile.id,
-            filename: file.filename,
+            // filename: file.filename,
+            filename: file.filename + " Compressed",
             mimeType: file.mimeType,
             size: Number(driveUploadedFile.size),
         })
         .returning();
 
+    await onProgress?.(100);
+
     return newCompressedFile;
 };
-
-
 
 
 //? Helpers -> adding an abstraction layer to make service function smaller

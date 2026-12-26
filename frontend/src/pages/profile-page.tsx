@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { logout } from "../api/auth";
 import { SessionState } from "../features/auth/session-state";
-import { currentUserQueryKey, useCurrentUser } from "../features/auth/use-current-user";
+import { useCurrentUser } from "../features/auth/use-current-user";
 import { Button } from "../components/ui/Button";
 import { formatDate } from "../utils/file-utils";
 import { getInitials } from "../utils/utils";
@@ -17,7 +17,7 @@ export function ProfilePage() {
   const logoutMutation = useMutation({
     mutationFn: logout,
     onSuccess: () => {
-      queryClient.removeQueries({ queryKey: currentUserQueryKey });
+      queryClient.clear();
       toast.success("Signed out successfully.");
       navigate("/login", { replace: true });
     },

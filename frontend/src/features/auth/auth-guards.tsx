@@ -2,6 +2,7 @@ import { AxiosError } from "axios";
 import { Navigate, Outlet } from "react-router-dom";
 import { SessionState } from "./session-state";
 import { useCurrentUser } from "./use-current-user";
+import { JobsProvider } from "../files/jobs";
 
 function isUnauthorized(error: Error | null) {
   return error instanceof AxiosError && error.response?.status === 401;
@@ -26,7 +27,7 @@ export function ProtectedRoute() {
   if (isUnauthorized(error) || !user && !error) return <Navigate replace to="/login" />;
   if (error) return <SessionCheckError onRetry={() => void refetch()} />;
 
-  return <Outlet />;
+  return <JobsProvider key={user.id}><Outlet /></JobsProvider>;
 }
 
 export function PublicOnlyRoute() {
@@ -34,7 +35,7 @@ export function PublicOnlyRoute() {
 
   if (isPending) return <SessionState message="Fetching user details" />;
   if (error && !isUnauthorized(error)) return <SessionCheckError onRetry={() => void refetch()} />;
-  if (user) return <Navigate replace to="/profile" />;
+  if (user) return <Navigate replace to="/files" />;
 
   return <Outlet />;
 }

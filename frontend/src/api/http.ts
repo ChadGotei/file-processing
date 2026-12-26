@@ -10,3 +10,11 @@ export const api = axios.create({
     Accept: "application/json",
   },
 });
+
+api.interceptors.response.use(undefined, (error) => {
+  const url = error.config?.url ?? "";
+  if (error.response?.status === 401 && !url.startsWith("/auth/")) {
+    window.dispatchEvent(new Event("session-expired"));
+  }
+  return Promise.reject(error);
+});

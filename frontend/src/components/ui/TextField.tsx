@@ -52,7 +52,6 @@ export default function TextField({ label, name, value, error, type = "text", au
             aria-label={revealed ? "Hide password" : "Show password"}
             className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-slate-400 hover:text-slate-600 hover:cursor-pointer"
             onClick={() => setRevealed((current) => !current)}
-            tabIndex={-1}
             type="button"
           >
             {revealed ? <EyeOffIcon /> : <EyeIcon />}

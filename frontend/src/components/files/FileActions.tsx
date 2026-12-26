@@ -1,5 +1,6 @@
 // src/components/files/FileActions.tsx
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Compression } from "../../features/files/compression";
 import { deleteFile, getFileStreamUrl, renameFile, type UserFile } from "../../api/files";
 import { useMutation } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -7,6 +8,7 @@ import { Button } from "../ui/Button";
 import { Modal } from "../ui/Modal";
 import { ViewIcon, DownloadIcon, RenameIcon, DeleteIcon } from "../icons";
 import { isViewable } from "../../utils/utils";
+import { FilePreview } from "../../features/files/file-preview";
 
 const iconButtonClasses = "inline-flex md:w-9 md:h-9 h-8 w-8 items-center justify-center rounded-md text-slate-500 transition hover:cursor-pointer hover:bg-slate-100 hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent";
 const iconButtonDangerClasses = "hover:bg-red-50 hover:text-red-700 disabled:hover:bg-transparent";
@@ -43,6 +45,7 @@ function ActionButton({ label, onClick, disabled, danger, children }: { label: s
 
 export default function FileActions({ file, onChanged }: { file: UserFile; onChanged: () => void }) {
   const [isRenaming, setIsRenaming] = useState(false);
+  const [isPreviewing, setIsPreviewing] = useState(false);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [name, setName] = useState(file.filename);
   const [renameError, setRenameError] = useState<string | null>(null);
@@ -96,10 +99,11 @@ export default function FileActions({ file, onChanged }: { file: UserFile; onCha
   return (
     <>
       <div className="flex items-center justify-end gap-0.5">
+        {file.mimeType.startsWith("image/") && <Compression file={file} onChanged={onChanged} />}
         {isViewable(file.mimeType) && (
-          <ActionLink href={getFileStreamUrl(file.id, "view")} label="View">
+          <ActionButton onClick={() => setIsPreviewing(true)} label="View">
             <ViewIcon />
-          </ActionLink>
+          </ActionButton>
         )}
 
         <ActionLink download href={getFileStreamUrl(file.id, "download")} label="Download">
@@ -113,6 +117,7 @@ export default function FileActions({ file, onChanged }: { file: UserFile; onCha
         </ActionButton>
       </div>
 
+      <FilePreview file={file} open={isPreviewing} onClose={() => setIsPreviewing(false)} />
       <Modal isOpen={isRenaming} onClose={closeRename} title="Rename file" description="Choose a new name for this file.">
         <form className="space-y-3" onSubmit={submitRename}>
           <input

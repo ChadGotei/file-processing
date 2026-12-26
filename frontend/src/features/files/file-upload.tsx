@@ -5,6 +5,8 @@ import toast from "react-hot-toast";
 import { uploadFile } from "../../api/files";
 import { Button } from "../../components/ui/Button";
 import { LoadingState } from "../../components/ui/loading-state";
+import { AxiosError } from "axios";
+import { formatFileSize } from "../../utils/file-utils";
 
 const supportedExtensions = [
   "pdf",
@@ -28,6 +30,7 @@ export function FileUpload({ onUploaded }: { onUploaded: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [fileName, setFileName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
 
   const uploadMutation = useMutation({
     mutationFn: ({
@@ -36,12 +39,13 @@ export function FileUpload({ onUploaded }: { onUploaded: () => void }) {
     }: {
       selectedFile: File;
       name: string;
-    }) => uploadFile(selectedFile, name),
+    }) => uploadFile(selectedFile, name, setProgress),
 
     onSuccess: () => {
       setFile(null);
       setFileName("");
       setError(null);
+      setProgress(null);
 
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
@@ -51,8 +55,9 @@ export function FileUpload({ onUploaded }: { onUploaded: () => void }) {
       toast.success("File uploaded successfully.");
     },
 
-    onError: () => {
-      toast.error("Unable to upload this file. Please try again.");
+    onError: (error) => {
+      const message = error instanceof AxiosError && typeof error.response?.data?.message === "string" ? error.response.data.message : "Unable to upload this file. Please try again.";
+      setError(message);
     },
   });
 
@@ -60,6 +65,7 @@ export function FileUpload({ onUploaded }: { onUploaded: () => void }) {
     const selectedFile = event.target.files?.[0] ?? null;
 
     setError(null);
+    setProgress(null);
     setFile(selectedFile);
     setFileName(selectedFile?.name ?? "");
 
@@ -108,9 +114,10 @@ export function FileUpload({ onUploaded }: { onUploaded: () => void }) {
 
   return (
     <form
-      className="rounded-lg border border-slate-200 bg-white p-4"
+      className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
       onSubmit={handleSubmit}
     >
+      <div className="mb-5"><h2 className="text-base font-semibold text-slate-900">Upload a file</h2><p className="mt-1 text-sm text-slate-500">Add a document or image to your workspace.</p></div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_auto] lg:items-end">
         {/* File selection */}
         <label className="block">
@@ -194,6 +201,8 @@ export function FileUpload({ onUploaded }: { onUploaded: () => void }) {
           {error}
         </div>
       )}
+      {file && <p className="mt-3 break-all text-sm text-slate-600">Selected: {file.name} · {formatFileSize(file.size)}</p>}
+      {uploadMutation.isPending && progress !== null && <div className="mt-3"><label className="text-sm text-slate-600" htmlFor="upload-progress">Uploading: {progress}%</label><progress id="upload-progress" className="mt-1 block w-full" value={progress} max={100} /></div>}
     </form>
   );
 }

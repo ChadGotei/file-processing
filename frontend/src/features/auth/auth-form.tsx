@@ -46,7 +46,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
     onSuccess: (user) => {
       queryClient.setQueryData(currentUserQueryKey, user);
       toast.success(isRegister ? "Account created." : "Signed in successfully.");
-      navigate("/profile", { replace: true });
+      navigate("/files", { replace: true });
     },
     onError: (error) => toast.error(getErrorMessage(error)),
   });

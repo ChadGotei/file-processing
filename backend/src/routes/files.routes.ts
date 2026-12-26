@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { compressFile, deleteSingleFile, getAllUserFiles, getDownloadSingleFile, getSingleFile, renameSingleFile, uploadFile } from "../controllers/files.controller";
+import { compressFile, deleteMultipleFiles, deleteSingleFile, getAllUserFiles, getDownloadSingleFile, getSingleFile, renameSingleFile, uploadFile } from "../controllers/files.controller";
 import { protectedRoute } from "../middlewares/auth.middleware";
 import { upload } from "../middlewares/upload.middleware";
 import { validate } from "../middlewares/validate.middleware";
@@ -16,6 +16,8 @@ router.post("/upload-file",
     uploadFile);
 
 router.get("/my-files", protectedRoute, getAllUserFiles);
+
+router.post("/del-multiple", protectedRoute, deleteMultipleFiles)
 
 router.post("/:fileId/compress", protectedRoute, validate(fileSchema.compressImageSchema), compressFile);
 
