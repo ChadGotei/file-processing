@@ -22,7 +22,9 @@ export const users = pgTable("users", {
         length: 255,
     }).notNull(),
 
-    
+    driveAvatarId: varchar("avatar_drive_id", {
+        length: 255,
+    }),
 
     createdAt: timestamp("created_at")
         .defaultNow()

@@ -21,5 +21,7 @@ export const env = {
 
     node_env: process.env.NODE_ENV,
 
-    drive_folder_id: process.env.DRIVE_FOLDER_ID || ""
+    drive_folder_id: process.env.DRIVE_FOLDER_ID || "",
+
+    drive_avatar_folder_id: process.env.DRIVE_AVATAR_FOLDER_ID || ""
 };

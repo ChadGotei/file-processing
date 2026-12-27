@@ -86,14 +86,16 @@ export const renameFilenameFromDrive = async (driveFileId: string, newFileName: 
 export const uploadToDriveViaBuffer = async (
     buffer: Buffer,
     fileName: string,
-    mimeType: string
+    mimeType: string,
+    folderId?: string
 ) => {
 
+    const driveFolderId = folderId ? folderId : env.drive_folder_id;
     const response = await drive.files.create({
 
         requestBody: {
             name: fileName,
-            parents: [env.drive_folder_id]
+            parents: [driveFolderId]
         },
 
         media: {
