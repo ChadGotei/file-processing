@@ -1,4 +1,4 @@
-import { AxiosError } from "axios";
+import { getApiErrorMessage } from "../api/errors";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -8,6 +8,7 @@ import { useCurrentUser } from "../features/auth/use-current-user";
 import { Button } from "../components/ui/Button";
 import { formatDate } from "../utils/file-utils";
 import { getInitials } from "../utils/utils";
+import { Brand } from "../components/brand";
 
 
 export function ProfilePage() {
@@ -27,19 +28,24 @@ export function ProfilePage() {
   if (!user) return <SessionState message="Loading your profile" />;
 
   const logoutError = logoutMutation.error;
-  const logoutErrorMessage = logoutError instanceof AxiosError && typeof logoutError.response?.data?.message === "string"
-    ? logoutError.response.data.message
-    : logoutError ? "Unable to sign out. Please try again." : null;
+  const logoutErrorMessage = logoutError ? getApiErrorMessage(logoutError, "Unable to sign out. Please try again.") : null;
 
   return (
     <section className="mx-auto max-w-2xl flex flex-col justify-center min-h-[40vh] md:min-h-auto mt-0 md:mt-8">
+      <div className="mb-5"><Brand /></div>
       <header className="flex items-start justify-between border-b border-slate-200 pb-5">
         <div className="flex items-center gap-3.5">
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-cyan-500 text-sm font-semibold text-white">
+          {/* <span className="flex h-11 w-11 items-center justify-center rounded-full bg-cyan-500 text-sm font-semibold text-white">
             {getInitials(user.name)}
-          </span>
+          </span> */}
+          <img
+            src="https://lh3.googleusercontent.com/d/10neuFyK1z7FBVnyt7D8bxJuyndOU1JHY=w256"
+            referrerPolicy="no-referrer"
+            className="h-20 w-20 rounded-full object-cover"
+            alt="Profile"
+          />
           <div>
-            <p className="text-xs font-medium text-slate-500">File Processing Platform</p>
+            <p className="text-xs font-medium text-slate-500">Your account</p>
             <h1 className="mt-0.5 text-lg font-semibold tracking-tight text-slate-900">{user.name}</h1>
           </div>
         </div>

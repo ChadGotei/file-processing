@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { AxiosError } from "axios";
+import { getApiErrorMessage } from "../../api/errors";
 import { getFilePreview, getFileStreamUrl } from "../../api/files";
 import { Modal } from "../../components/ui/Modal";
 import { Button } from "../../components/ui/Button";
+import { LoadingState } from "../../components/ui/loading-state";
 
 type PreviewFile = { id: number; filename: string; mimeType: string };
 
@@ -23,7 +24,7 @@ export function FilePreview({ file, open, onClose }: { file: PreviewFile; open: 
       setUrl(objectUrl);
     }).catch((reason: unknown) => {
       if (controller.signal.aborted) return;
-      setError(reason instanceof AxiosError && reason.response?.status === 401 ? "Your session has expired. Please sign in again." : "Unable to load this preview. Please try again.");
+      setError(getApiErrorMessage(reason, "Unable to load this preview. Please try again."));
     });
     return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [open, file.id, attempt]);
@@ -35,7 +36,7 @@ export function FilePreview({ file, open, onClose }: { file: PreviewFile; open: 
     </div>
     <div className="flex h-[min(65vh,700px)] items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
       {error ? <div className="p-6 text-center" role="alert"><p className="text-sm text-red-700">{error}</p><Button className="mt-3" size="sm" variant="secondary" onClick={() => setAttempt((value) => value + 1)}>Try again</Button></div>
-        : !url ? <p role="status" className="text-sm text-slate-600">Loading preview…</p>
+        : !url ? <LoadingState message="Loading preview" />
         : file.mimeType === "application/pdf" ? <iframe className="h-full w-full" src={url} title={`Preview of ${file.filename}`} />
         : <img className="max-h-full max-w-full object-contain" src={url} alt={`Preview of ${file.filename}`} onError={() => setError("Unable to display this image.")} />}
     </div>

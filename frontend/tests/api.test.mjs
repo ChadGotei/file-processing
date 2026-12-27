@@ -7,6 +7,8 @@ after(() => server.close());
 const { api } = await server.ssrLoadModule('/src/api/http.ts');
 const auth = await server.ssrLoadModule('/src/api/auth.ts');
 const files = await server.ssrLoadModule('/src/api/files.ts');
+const errors = await server.ssrLoadModule('/src/api/errors.ts');
+const polling = await server.ssrLoadModule('/src/features/files/use-compression-job.ts');
 
 test('authentication sends credentials and reads the cookie-session response', async () => {
   api.defaults.adapter = async (config) => {
@@ -59,4 +61,30 @@ test('preview fetches the authenticated file stream as a blob', async () => {
     return { data: blob, status: 200, statusText: 'OK', headers: {}, config };
   };
   assert.equal(await files.getFilePreview(7), blob);
+});
+
+test('compression includes an output format only when selected', async () => {
+  const bodies = [];
+  api.defaults.adapter = async (config) => {
+    bodies.push(JSON.parse(config.data));
+    return { data: { jobId: '42' }, status: 202, statusText: 'Accepted', headers: {}, config };
+  };
+  await files.startCompression(7, 75, 'webp');
+  await files.startCompression(7, 75);
+  assert.deepEqual(bodies, [{ quality: 75, format: 'webp' }, { quality: 75 }]);
+});
+
+test('polling distinguishes expired, temporary, and terminal states', () => {
+  const temporary = { isAxiosError: true, response: { status: 503, data: { message: 'internal details' } } };
+  const expired = { isAxiosError: true, response: { status: 404 } };
+  const state = { error: null, errorUpdateCount: 0 };
+  assert.equal(polling.compressionPollInterval(state), 2000);
+  assert.equal(polling.compressionPollInterval({ ...state, data: { status: 'completed' } }), false);
+  assert.equal(polling.compressionPollInterval({ ...state, data: { status: 'failed' } }), false);
+  assert.equal(polling.compressionPollInterval({ ...state, error: expired }), false);
+  assert.equal(polling.compressionPollInterval({ ...state, error: temporary, errorUpdateCount: 3 }), 16000);
+  assert.equal(polling.shouldRetryCompression(0, temporary), true);
+  assert.equal(polling.shouldRetryCompression(0, expired), false);
+  assert.equal(errors.getApiErrorStatus(expired), 404);
+  assert.doesNotMatch(errors.getApiErrorMessage(temporary, 'fallback'), /internal details/);
 });

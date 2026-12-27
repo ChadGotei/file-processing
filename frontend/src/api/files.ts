@@ -53,9 +53,11 @@ export async function deleteFiles(fileIds: number[]) {
   await api.post('/file/del-multiple', { fileIds: fileIds.join(',') });
 }
 
-export type CompressionJob = { jobId: string; status: string; progress: number; result: UserFile | null; failedReason?: string };
-export async function startCompression(fileId: number, quality: number) {
-  const response = await api.post<{ jobId: string }>(`/file/${fileId}/compress`, { quality });
+export type CompressionStatus = "waiting" | "waiting-children" | "delayed" | "active" | "completed" | "failed" | "paused" | "prioritized" | "unknown";
+export type CompressionFormat = "jpeg" | "png" | "webp";
+export type CompressionJob = { jobId: string; status: CompressionStatus; progress: number; result: UserFile | null; failedReason?: string };
+export async function startCompression(fileId: number, quality: number, format?: CompressionFormat) {
+  const response = await api.post<{ jobId: string }>(`/file/${fileId}/compress`, { quality, ...(format ? { format } : {}) });
   return response.data.jobId;
 }
 export async function getCompressionJob(jobId: string) {

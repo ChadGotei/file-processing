@@ -66,6 +66,7 @@ export const compressSingleFile = async (
     await onProgress?.(15);
     // to change the type of the file -> png to webp etc
     const outputFormat = format ?? mimeToFormat[file.mimeType];
+    const outputMimeType = `image/${outputFormat}`;
 
     const downloadedFile = await downloadFromDrive(file.driveFileId);
     await onProgress?.(30);
@@ -85,8 +86,7 @@ export const compressSingleFile = async (
 
     const filename = await getAvailableFilename(
         userId,
-        `${name}-compressed`,
-        outputFormat === "jpeg" ? ".jpg" : `.${outputFormat}`
+        `${name}-compressed`
     );
 
     const driveUploadedFile = await uploadToDriveViaBuffer(
@@ -107,7 +107,7 @@ export const compressSingleFile = async (
             driveFileId: driveUploadedFile.id,
             // filename: file.filename,
             filename,
-            mimeType: file.mimeType,
+            mimeType: outputMimeType,
             size: Number(driveUploadedFile.size),
         })
         .returning();
@@ -120,10 +120,9 @@ export const compressSingleFile = async (
 
 const getAvailableFilename = async (
     userId: number,
-    name: string,
-    ext: string
+    name: string
 ) => {
-    let filename = `${name}${ext}`;
+    let filename = name;
     let count = 1;
 
     while (true) {
@@ -140,6 +139,6 @@ const getAvailableFilename = async (
 
         if (!existing) return filename;
 
-        filename = `${name} (${count++})${ext}`;
+        filename = `${name} (${count++})`;
     }
 };

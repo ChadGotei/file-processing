@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { type FileTypeFilter } from "../api/files";
@@ -14,6 +14,8 @@ import { deleteFiles } from "../api/files";
 import { useMutation } from "@tanstack/react-query";
 import { Modal } from "../components/ui/Modal";
 import toast from "react-hot-toast";
+import { getApiErrorMessage } from "../api/errors";
+import { Brand } from "../components/brand";
 
 // helpers -> cant think of anywhere else to put them
 const typeBadgeClasses: Record<FileTypeFilter, string> = {
@@ -47,31 +49,40 @@ export function FilesPage() {
   const [limit, setLimit] = useState(10);
   const [selected, setSelected] = useState<number[]>([]);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const bulkDelete = useMutation({ mutationFn: () => deleteFiles(selected), onSuccess: () => { setSelected([]); setConfirmDelete(false); refreshFiles(); toast.success("Files deleted."); }, onError: (error) => toast.error(error.message) });
+  const bulkDelete = useMutation({ mutationFn: (ids: number[]) => deleteFiles(ids), onSuccess: () => { setSelected([]); setConfirmDelete(false); refreshFiles(); toast.success("Files deleted."); }, onError: (error) => toast.error(getApiErrorMessage(error, "Unable to delete the selected files.")) });
   const search = useDebouncedValue(searchInput.trim());
   const params = useMemo(() => ({ page, limit, ...(search ? { search } : {}), ...(type ? { type } : {}) }), [page, limit, search, type]);
-  const { data, error, isFetching, isPending, refetch } = useFiles(params);
+  const { data, error, isFetching, isPending, isPlaceholderData, refetch } = useFiles(params);
+
+  useEffect(() => {
+    if (!isPlaceholderData && data) setSelected((current) => current.filter((id) => data.data.some((file) => file.id === id)));
+  }, [data, isPlaceholderData]);
 
   function refreshFiles() {
     void queryClient.invalidateQueries({ queryKey: ["files"] });
   }
 
   function changeSearch(value: string) {
+    setSelected([]);
     setSearchInput(value);
     setPage(1);
   }
 
   function changeType(value: string) {
+    setSelected([]);
     setType(value ? value as FileTypeFilter : undefined);
     setPage(1);
   }
 
   function changeLimit(value: number) {
+    setSelected([]);
     setLimit(value);
     setPage(1);
   }
 
   const files = data?.data ?? [];
+  const selectionDisabled = isFetching || isPlaceholderData || search !== searchInput.trim();
+  const visibleSelected = selected.filter((id) => files.some((file) => file.id === id));
   const total = files.length;
   const canGoNext = files.length === limit;
   const rangeStart = total === 0 ? 0 : (page - 1) * limit + 1;
@@ -81,7 +92,7 @@ export function FilesPage() {
     <section className="mx-auto max-w-6xl">
       <header className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
-          <p className="text-sm font-medium text-slate-500">File Processing Platform</p>
+          <Brand />
           <div className="mt-1 flex items-center gap-2.5">
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Your files</h1>
           </div>
@@ -91,8 +102,8 @@ export function FilesPage() {
       </header>
 
       <div className="mt-6"><FileUpload onUploaded={refreshFiles} /></div>
-      {selected.length > 0 && <div className="mt-4"><Button variant="danger" size="sm" onClick={() => setConfirmDelete(true)}>Delete selected ({selected.length})</Button></div>}
-      <Modal isOpen={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete selected files" description={`Delete ${selected.length} selected files? This cannot be undone.`}><div className="flex gap-2"><Button variant="secondary" onClick={() => setConfirmDelete(false)}>Cancel</Button><Button variant="danger" isLoading={bulkDelete.isPending} onClick={() => bulkDelete.mutate()}>Delete</Button></div></Modal>
+      {visibleSelected.length > 0 && <div className="mt-4 flex flex-wrap items-center gap-2"><Button variant="danger" size="sm" disabled={selectionDisabled} onClick={() => setConfirmDelete(true)}>Delete selected ({visibleSelected.length})</Button><Button variant="secondary" size="sm" onClick={() => setSelected([])}>Deselect all</Button></div>}
+      <Modal isOpen={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete selected files" description={`Delete ${visibleSelected.length} selected files? This cannot be undone.`}><div className="flex gap-2"><Button variant="secondary" onClick={() => setConfirmDelete(false)}>Cancel</Button><Button variant="danger" disabled={selectionDisabled || visibleSelected.length === 0} isLoading={bulkDelete.isPending} onClick={() => bulkDelete.mutate(visibleSelected)}>Delete</Button></div></Modal>
 
       <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <label className="block w-full sm:max-w-sm">
@@ -140,23 +151,23 @@ export function FilesPage() {
         ) : (
           <div>
             <div className="divide-y divide-slate-200 md:hidden">
-              <label className="flex items-center gap-3 px-4 py-3 text-sm text-slate-700"><input type="checkbox" checked={files.length > 0 && files.every((file) => selected.includes(file.id))} onChange={(event) => setSelected((current) => event.target.checked ? [...new Set([...current, ...files.map((file) => file.id)])] : current.filter((id) => !files.some((file) => file.id === id)))} />Select all on this page</label>
+              <label className="flex items-center gap-3 px-4 py-3 text-sm text-slate-700"><input type="checkbox" disabled={selectionDisabled} checked={files.length > 0 && files.every((file) => selected.includes(file.id))} onChange={(event) => setSelected((current) => event.target.checked ? [...new Set([...current, ...files.map((file) => file.id)])] : current.filter((id) => !files.some((file) => file.id === id)))} />Select all on this page</label>
               {files.map((file) => <article className="p-4" key={file.id}>
-                <div className="flex items-start gap-3"><input className="mt-1" aria-label={`Select ${file.filename}`} type="checkbox" checked={selected.includes(file.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, file.id] : current.filter((id) => id !== file.id))} /><div className="min-w-0"><h2 className="break-all text-sm font-semibold text-slate-900">{file.filename}</h2><div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600"><TypeBadge mimeType={file.mimeType} type={inferTypeFilter(file.mimeType)} /><span>{formatFileSize(file.size)}</span><span>·</span><span>{formatDate(file.createdAt)}</span></div></div></div>
+                <div className="flex items-start gap-3"><input className="mt-1" aria-label={`Select ${file.filename}`} type="checkbox" disabled={selectionDisabled} checked={selected.includes(file.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, file.id] : current.filter((id) => id !== file.id))} /><div className="min-w-0"><h2 className="break-all text-sm font-semibold text-slate-900">{file.filename}</h2><div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600"><TypeBadge mimeType={file.mimeType} type={inferTypeFilter(file.mimeType)} /><span>{formatFileSize(file.size)}</span><span>·</span><span>{formatDate(file.createdAt)}</span></div></div></div>
                 <div className="mt-3"><FileActions file={file} onChanged={refreshFiles} /></div>
               </article>)}
             </div>
             <div className="hidden overflow-x-auto md:block">
             <table className="min-w-full divide-y divide-slate-200 text-left">
               <thead className="bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-500">
-                <tr><th className="px-5 py-3"><input aria-label="Select all files on this page" type="checkbox" checked={files.length > 0 && files.every((file) => selected.includes(file.id))} onChange={(event) => setSelected((current) => event.target.checked ? [...new Set([...current, ...files.map((file) => file.id)])] : current.filter((id) => !files.some((file) => file.id === id)))} /></th><th className="px-5 py-3">Filename</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Size</th>
+                <tr><th className="px-5 py-3"><input aria-label="Select all files on this page" type="checkbox" disabled={selectionDisabled} checked={files.length > 0 && files.every((file) => selected.includes(file.id))} onChange={(event) => setSelected((current) => event.target.checked ? [...new Set([...current, ...files.map((file) => file.id)])] : current.filter((id) => !files.some((file) => file.id === id)))} /></th><th className="px-5 py-3">Filename</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Size</th>
                 <th className="px-5 py-3">Uploaded</th><th className="px-5 py-3 text-right">Actions</th></tr>
               </thead>
 
               <tbody className="divide-y divide-slate-100">
                 {files.map((file) => (
                   <tr className="transition-colors hover:bg-blue-50/60" key={file.id}>
-                    <td className="px-5"><input aria-label={`Select ${file.filename}`} type="checkbox" checked={selected.includes(file.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, file.id] : current.filter((id) => id !== file.id))} /></td>
+                    <td className="px-5"><input aria-label={`Select ${file.filename}`} type="checkbox" disabled={selectionDisabled} checked={selected.includes(file.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, file.id] : current.filter((id) => id !== file.id))} /></td>
                     <td className="max-w-xs truncate px-5 py-4 text-sm font-medium text-slate-900" title={file.filename}>{file.filename}</td>
                     <td className="px-5 py-4"><TypeBadge mimeType={file.mimeType} type={inferTypeFilter(file.mimeType)} /></td>
                     <td className="px-5 py-4 font-mono  text-xs text-slate-600">{formatFileSize(file.size)}</td>
@@ -177,16 +188,16 @@ export function FilesPage() {
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-slate-500">
           {total > 0 ? <>Showing {rangeStart}–{rangeEnd}</> : "No files on this page"}
-          {isFetching && !isPending ? " · Refreshing" : ""}
+          {isFetching && !isPending && <> · <LoadingState compact showMessage message="Refreshing files" /></>}
         </p>
         <div className="flex items-center gap-3">
           <span className="font-mono text-xs text-slate-500">
             page <span className="font-semibold text-blue-700">{page}</span>
           </span>
-          <Button variant="secondary" size="sm" disabled={page === 1 || isFetching} onClick={() => setPage((current) => current - 1)}>
+          <Button variant="secondary" size="sm" disabled={page === 1 || isFetching} onClick={() => { setSelected([]); setPage((current) => current - 1); }}>
             Previous
           </Button>
-          <Button variant="secondary" size="sm" disabled={!canGoNext || isFetching} onClick={() => setPage((current) => current + 1)}>
+          <Button variant="secondary" size="sm" disabled={!canGoNext || isFetching} onClick={() => { setSelected([]); setPage((current) => current + 1); }}>
             Next
           </Button>
         </div>

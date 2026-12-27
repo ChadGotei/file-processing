@@ -1,11 +1,10 @@
-import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
+import { type ChangeEvent, type DragEvent, type FormEvent, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 
 import { uploadFile } from "../../api/files";
 import { Button } from "../../components/ui/Button";
-import { LoadingState } from "../../components/ui/loading-state";
-import { AxiosError } from "axios";
+import { getApiErrorMessage } from "../../api/errors";
 import { formatFileSize } from "../../utils/file-utils";
 
 const supportedExtensions = [
@@ -31,6 +30,7 @@ export function FileUpload({ onUploaded }: { onUploaded: () => void }) {
   const [fileName, setFileName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   const uploadMutation = useMutation({
     mutationFn: ({
@@ -56,14 +56,11 @@ export function FileUpload({ onUploaded }: { onUploaded: () => void }) {
     },
 
     onError: (error) => {
-      const message = error instanceof AxiosError && typeof error.response?.data?.message === "string" ? error.response.data.message : "Unable to upload this file. Please try again.";
-      setError(message);
+      setError(getApiErrorMessage(error, "Unable to upload this file. Please check the file and try again."));
     },
   });
 
-  function selectFile(event: ChangeEvent<HTMLInputElement>) {
-    const selectedFile = event.target.files?.[0] ?? null;
-
+  function updateFile(selectedFile: File | null) {
     setError(null);
     setProgress(null);
     setFile(selectedFile);
@@ -76,7 +73,26 @@ export function FileUpload({ onUploaded }: { onUploaded: () => void }) {
       setError(
         "Choose a PDF, Word document, JPEG, PNG, or WebP file.",
       );
+    } else if (selectedFile && selectedFile.size > maxFileSize) {
+      setError("The selected file must be 10 MB or smaller.");
     }
+  }
+
+  function selectFile(event: ChangeEvent<HTMLInputElement>) {
+    updateFile(event.target.files?.[0] ?? null);
+  }
+
+  function handleDrop(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    setIsDragging(false);
+    if (uploadMutation.isPending) return;
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (event.dataTransfer.files.length !== 1) {
+      updateFile(null);
+      setError("Choose one file at a time.");
+      return;
+    }
+    updateFile(event.dataTransfer.files[0]);
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -120,9 +136,15 @@ export function FileUpload({ onUploaded }: { onUploaded: () => void }) {
       <div className="mb-5"><h2 className="text-base font-semibold text-slate-900">Upload a file</h2><p className="mt-1 text-sm text-slate-500">Add a document or image to your workspace.</p></div>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_auto] lg:items-end">
         {/* File selection */}
-        <label className="block">
+        <label
+          className={`block rounded-lg border border-dashed p-3 transition ${isDragging ? "border-blue-600 bg-blue-50" : "border-slate-300 bg-slate-50"}`}
+          onDragEnter={(event) => { event.preventDefault(); if (!uploadMutation.isPending && Array.from(event.dataTransfer.types).includes("Files")) setIsDragging(true); }}
+          onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = uploadMutation.isPending ? "none" : "copy"; }}
+          onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsDragging(false); }}
+          onDrop={handleDrop}
+        >
           <span className="text-sm font-medium text-slate-700">
-            Select file
+            {isDragging ? "Drop your file here" : "Drag and drop a file, or choose a file"}
           </span>
 
           <input
@@ -142,6 +164,7 @@ export function FileUpload({ onUploaded }: { onUploaded: () => void }) {
               focus:ring-2 focus:ring-blue-100
             "
             onChange={selectFile}
+            disabled={uploadMutation.isPending}
             ref={fileInputRef}
             type="file"
           />
@@ -169,6 +192,7 @@ export function FileUpload({ onUploaded }: { onUploaded: () => void }) {
               focus:ring-2 focus:ring-blue-100
             "
             onChange={(event) => setFileName(event.target.value)}
+            disabled={uploadMutation.isPending}
             placeholder="Enter file name"
             value={fileName}
           />
@@ -180,15 +204,12 @@ export function FileUpload({ onUploaded }: { onUploaded: () => void }) {
 
         {/* Upload */}
         <Button
-          disabled={uploadMutation.isPending}
+          isLoading={uploadMutation.isPending}
+          loadingText="Uploading"
           type="submit"
           className="my-auto"
         >
-          {uploadMutation.isPending && (
-            <LoadingState compact message="Uploading file" />
-          )}
-
-          {uploadMutation.isPending ? "Uploading" : "Upload file"}
+          Upload file
         </Button>
       </div>
 

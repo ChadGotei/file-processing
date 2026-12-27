@@ -22,6 +22,8 @@ export const users = pgTable("users", {
         length: 255,
     }).notNull(),
 
+    
+
     createdAt: timestamp("created_at")
         .defaultNow()
         .notNull()

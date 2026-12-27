@@ -1,26 +1,18 @@
 import { type ChangeEvent, type FormEvent, useState } from "react";
-import { AxiosError } from "axios";
+import { getApiErrorMessage } from "../../api/errors";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { login, register, type LoginCredentials, type RegisterCredentials } from "../../api/auth";
-import { LoadingState } from "../../components/ui/loading-state";
 import { loginSchema, registerSchema, type LoginFormValues, type RegisterFormValues } from "./auth-schemas";
 import { currentUserQueryKey } from "./use-current-user";
 import TextField from "../../components/ui/TextField";
 import { Button } from "../../components/ui/Button";
+import { Brand } from "../../components/brand";
 
 type Mode = "login" | "register";
 type FormValues = LoginFormValues | RegisterFormValues;
 type FieldErrors = Partial<Record<keyof RegisterFormValues, string>>;
-
-function getErrorMessage(error: Error) {
-  if (error instanceof AxiosError && typeof error.response?.data?.message === "string") {
-    return error.response.data.message;
-  }
-
-  return "Something went wrong. Please try again.";
-}
 
 function validationErrors(issues: { path: PropertyKey[]; message: string }[]) {
   return issues.reduce<FieldErrors>((errors, issue) => {
@@ -48,7 +40,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       toast.success(isRegister ? "Account created." : "Signed in successfully.");
       navigate("/files", { replace: true });
     },
-    onError: (error) => toast.error(getErrorMessage(error)),
+    onError: (error) => toast.error(getApiErrorMessage(error, "Unable to sign in or create your account. Please check your details.", false)),
   });
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
@@ -78,7 +70,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
     <div className="flex min-h-[calc(100vh-4rem)] items-center justify-center bg-gray-100 py-8 sm:min-h-[calc(100vh-6rem)]">
       <section className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-7 shadow-lg sm:p-8">
         <div className="border-b border-slate-100 pb-5">
-          <div className="flex items-center gap-2"><span className="h-5 w-1 rounded-full bg-slate-900" /><p className="text-sm font-medium text-slate-500">File Processing Platform</p></div>
+          <Brand />
           <h1 className="mt-4 text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>
           <p className="mt-2 text-sm leading-6 text-slate-600">{isRegister ? "Use your details to set up access to your workspace." : "Enter your account details to continue."}</p>
         </div>
