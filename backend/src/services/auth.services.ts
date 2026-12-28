@@ -6,6 +6,7 @@ import { saltRounds } from "../constants";
 import { eq, sql } from "drizzle-orm";
 import { LoginDto, RegisterDto } from "../schemas/auth.schema";
 import { generateToken } from "../utils/jwt";
+import { rateLimiter } from "../utils/rateLimiter";
 
 export const registerUser = async (body: RegisterDto) => {
     if(body.password !== body.confirmPassword) throw new AppError("Passwords do not match", 400);
@@ -45,6 +46,8 @@ export const registerUser = async (body: RegisterDto) => {
 };
 
 export const loginUser = async (body: LoginDto) => {
+    await rateLimiter(`rate-limit:login:${body.email}`, 5, 900);
+
     const user = await db
         .select()
         .from(users)
@@ -55,7 +58,6 @@ export const loginUser = async (body: LoginDto) => {
             )
         )
         .limit(1);
-
 
     if (!user.length) {
         throw new AppError("This user does not exists", 404);

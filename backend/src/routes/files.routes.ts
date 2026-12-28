@@ -4,7 +4,7 @@ import { protectedRoute } from "../middlewares/auth.middleware";
 import { upload } from "../middlewares/upload.middleware";
 import { validate } from "../middlewares/validate.middleware";
 import { fileSchema } from "../schemas/files.schema";
-import { validateFileId, validateFileType } from "../middlewares/files.middleware";
+import { checkStorage, validateFileId, validateFileType } from "../middlewares/files.middleware";
 
 const router = Router();
 
@@ -13,6 +13,7 @@ router.post("/upload-file",
     upload.single("file"),
     validateFileType,   // to prevent uploading weird files such as .mp4, .bin etc
     validate(fileSchema.uploadFileSchema),
+    checkStorage,
     uploadFile);
 
 router.get("/my-files", protectedRoute, getAllUserFiles);

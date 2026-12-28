@@ -4,8 +4,14 @@ const updateNameSchema = z.object({
     name: z.string().trim().min(2).max(100)
 });
 
+const changeUserPasswordSchema = z.object({
+    oldPassword: z.string().min(8),
+    newPassword: z.string().min(8)
+})
+
 export const userSchema = {
-    updateNameSchema
+    updateNameSchema,
+    changeUserPasswordSchema
 };
 
 // so that we can also use it as a type

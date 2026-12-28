@@ -12,6 +12,6 @@ router.post("/logout", logout);
 router.get("/me", protectedRoute ,getCurrentUser);
 
 // devlopment only
-router.get("/get-all-users", getAllUser);
+// router.get("/get-all-users", getAllUser);
 
 export default router;

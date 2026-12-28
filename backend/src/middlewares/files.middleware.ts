@@ -1,6 +1,8 @@
 import { NextFunction, Request, Response } from "express";
 import { AppError } from "../errors/AppError";
 import { allowedMimeTypes } from "../utils/misc";
+import { asyncHandler } from "../utils/asyncHandler";
+import { getUserStorage } from "../services/user.service";
 
 export const validateFileType = (req: Request, res: Response, next: NextFunction) => {
     const file = req.file;
@@ -30,3 +32,18 @@ export const validateFileId = (
 
     next();
 };
+
+export const checkStorage = asyncHandler(async (req, res, next) => {
+    if (!req.file) {
+        throw new AppError("No file uploaded", 400);
+    }
+
+    const fileSize = req.file.size;
+    const { available } = await getUserStorage(req.user!.id);
+
+    if(req.file.size > available) {
+        throw new AppError("Storage limit exceeded", 413);
+    }
+
+    next();
+});

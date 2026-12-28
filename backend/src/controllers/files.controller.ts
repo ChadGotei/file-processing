@@ -62,7 +62,6 @@ export const getSingleFile = asyncHandler(async (req, res) => {
     const fileId = req.params.fileId ?? "";
     const file = await getSingleUserFile(req.user!.id, +fileId);
 
-
     res.status(200).json({
         message: "User files fetched successfully",
         data: file,
