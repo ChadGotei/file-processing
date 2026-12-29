@@ -141,7 +141,7 @@ export const changeUserPassword = async (
         user.password
     );
 
-    if (isPasswordValid) {
+    if (!isPasswordValid) {
         throw new AppError("The old password is wrong", 404);
     }
 

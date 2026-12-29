@@ -46,7 +46,8 @@ export const registerUser = async (body: RegisterDto) => {
 };
 
 export const loginUser = async (body: LoginDto) => {
-    await rateLimiter(`rate-limit:login:${body.email}`, 5, 900);
+    //? for development only
+    // await rateLimiter(`rate-limit:login:${body.email}`, 5, 900);
 
     const user = await db
         .select()

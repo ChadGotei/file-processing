@@ -56,6 +56,10 @@ export function FileUpload({ onUploaded }: { onUploaded: () => void }) {
     },
 
     onError: (error) => {
+      setFile(null);
+      setFileName("");
+      setProgress(null);
+      if (fileInputRef.current) fileInputRef.current.value = "";
       setError(getApiErrorMessage(error, "Unable to upload this file. Please check the file and try again."));
     },
   });

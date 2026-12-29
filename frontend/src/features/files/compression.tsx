@@ -6,7 +6,7 @@ import { Button } from "../../components/ui/Button";
 import { Modal } from "../../components/ui/Modal";
 import { useAddJob } from "./jobs";
 
-export function Compression({ file }: { file: UserFile; onChanged: () => void }) {
+export function Compression({ file }: { file: UserFile }) {
   const [open, setOpen] = useState(false);
   const [quality, setQuality] = useState(80);
   const [format, setFormat] = useState<CompressionFormat | "">("");

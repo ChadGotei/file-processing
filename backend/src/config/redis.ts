@@ -8,5 +8,5 @@ export const queueRedisOptions = {
 export const workerRedisOptions = {
     host: "127.0.0.1",
     port: 6379,
-    maxRetriesPerRequest: 1
+    maxRetriesPerRequest: null
 };

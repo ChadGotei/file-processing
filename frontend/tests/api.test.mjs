@@ -9,6 +9,7 @@ const auth = await server.ssrLoadModule('/src/api/auth.ts');
 const files = await server.ssrLoadModule('/src/api/files.ts');
 const errors = await server.ssrLoadModule('/src/api/errors.ts');
 const polling = await server.ssrLoadModule('/src/features/files/use-compression-job.ts');
+const user = await server.ssrLoadModule('/src/api/user.ts');
 
 test('authentication sends credentials and reads the cookie-session response', async () => {
   api.defaults.adapter = async (config) => {
@@ -33,6 +34,16 @@ test('file actions use the existing endpoint and body formats', async () => {
   assert.equal(requests[1].url, '/file/7');
   assert.deepEqual(JSON.parse(requests[1].data), { fileName: 'new name' });
   assert.deepEqual(JSON.parse(requests[2].data), { fileIds: '7,8' });
+});
+
+test('file details use the existing metadata endpoint', async () => {
+  api.defaults.adapter = async (config) => {
+    assert.equal(config.url, '/file/7/res');
+    assert.equal(config.method, 'get');
+    assert.equal(config.withCredentials, true);
+    return { data: { message: 'User files fetched successfully', data: { id: 7, filename: 'image.png' } }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  assert.equal((await files.getFile(7)).filename, 'image.png');
 });
 
 test('compression submits quality and reads successive real job states', async () => {
@@ -87,4 +98,55 @@ test('polling distinguishes expired, temporary, and terminal states', () => {
   assert.equal(polling.shouldRetryCompression(0, expired), false);
   assert.equal(errors.getApiErrorStatus(expired), 404);
   assert.doesNotMatch(errors.getApiErrorMessage(temporary, 'fallback'), /internal details/);
+});
+
+test('user profile and storage requests follow existing contracts', async () => {
+  const requests = [];
+  api.defaults.adapter = async (config) => {
+    requests.push(config);
+    const data = config.url === '/user/name' ? { data: { id: 1, name: 'Updated' } } : { data: { used: 10, limit: 100, available: 90 } };
+    return { data, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  assert.equal((await user.updateName('Updated')).name, 'Updated');
+  assert.deepEqual(JSON.parse(requests[0].data), { name: 'Updated' });
+  assert.equal(requests[0].method, 'patch');
+  assert.deepEqual(await user.getStorage(), { used: 10, limit: 100, available: 90 });
+  assert.equal(requests[1].url, '/user/storage');
+  assert.equal(requests[1].withCredentials, true);
+});
+
+test('avatar uses private streaming and multipart avatar field', async () => {
+  const blob = new Blob(['image'], { type: 'image/webp' });
+  const file = new File(['image'], 'avatar.webp', { type: 'image/webp' });
+  const requests = [];
+  api.defaults.adapter = async (config) => {
+    requests.push(config);
+    return { data: config.method === 'get' ? blob : {}, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  assert.equal(await user.getAvatar(), blob);
+  await user.uploadAvatar(file);
+  await user.removeAvatar();
+  assert.equal(requests[0].url, '/user/avatar');
+  assert.equal(requests[0].responseType, 'blob');
+  assert.equal(requests[0].withCredentials, true);
+  assert.equal(requests[1].data.get('avatar'), file);
+  assert.equal(requests[2].method, 'delete');
+});
+
+test('missing avatar is a fallback and storage limit has a helpful message', async () => {
+  api.defaults.adapter = async () => { throw { isAxiosError: true, response: { status: 404 } }; };
+  assert.equal(await user.getAvatar(), null);
+  const quota = { isAxiosError: true, response: { status: 413, data: { message: 'Storage limit exceeded' } } };
+  assert.match(errors.getApiErrorMessage(quota, 'fallback'), /storage space/i);
+});
+
+test('password change sends only the backend password fields with credentials', async () => {
+  api.defaults.adapter = async (config) => {
+    assert.equal(config.method, 'post');
+    assert.equal(config.url, '/user/change-password');
+    assert.equal(config.withCredentials, true);
+    assert.deepEqual(JSON.parse(config.data), { oldPassword: 'old-password', newPassword: 'new-password' });
+    return { data: { message: 'User password changed succesfully' }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  await user.changePassword('old-password', 'new-password');
 });

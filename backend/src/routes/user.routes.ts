@@ -19,7 +19,7 @@ router.get("/storage", protectedRoute, getStorage)
 router.delete("/avatar", protectedRoute, removeAvatar);
 
 router.post(
-    "change-password", 
+    "/change-password", 
     protectedRoute, 
     validate(userSchema.changeUserPasswordSchema), 
     changePassword

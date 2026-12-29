@@ -7,6 +7,7 @@ import { FilePreview } from "./file-preview";
 import type { JobRecord } from "./jobs";
 import { useCompressionJob } from "./use-compression-job";
 import { LoadingState } from "../../components/ui/loading-state";
+import { storageQueryKey } from "../user/storage-usage";
 
 type Props = { job: JobRecord; onDismiss: (id: string) => void; onCompleted: (id: string) => void; onQueuedChange: (id: string, queued: boolean) => void };
 
@@ -26,6 +27,7 @@ export function JobItem({ job, onDismiss, onCompleted, onQueuedChange }: Props) 
     if (data?.status === "completed" && getApiErrorStatus(status.error) !== 404) {
       onCompleted(job.id);
       void queryClient.invalidateQueries({ queryKey: ["files"] });
+      void queryClient.invalidateQueries({ queryKey: storageQueryKey });
     }
   }, [data?.status, status.error, job.id, onCompleted, queryClient]);
 

@@ -6,6 +6,7 @@ import { FilesPage } from "../pages/files-page";
 import { NotFoundPage } from "../pages/not-found-page";
 import { ProfilePage } from "../pages/profile-page";
 import { RegisterPage } from "../pages/register-page";
+import { FileDetailPage } from "../pages/file-detail-page";
 
 export const router = createBrowserRouter([
   {
@@ -24,6 +25,7 @@ export const router = createBrowserRouter([
         element: <ProtectedRoute />,
         children: [
           { path: "files", element: <FilesPage /> },
+          { path: "files/:fileId", element: <FileDetailPage /> },
           { path: "profile", element: <ProfilePage /> },
         ],
       },

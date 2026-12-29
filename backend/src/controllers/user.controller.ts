@@ -43,8 +43,8 @@ export const getAvatar = asyncHandler(async (req, res) => {
 
 
 export const changePassword = asyncHandler(async (req, res) => {
-    const response = await changeUserPassword(
-        req.body.id!, 
+    await changeUserPassword(
+        req.user!.id, 
         req.body.oldPassword,
         req.body.newPassword
     );
@@ -64,7 +64,7 @@ export const removeAvatar = asyncHandler(async (req, res) => {
 });
 
 export const getStorage = asyncHandler(async (req, res) => {
-    const response = await getUserStorage(req.user.id!);
+    const response = await getUserStorage(req.user!.id);
 
     res.status(200).json({
         message: "Storage fetched succesfully",

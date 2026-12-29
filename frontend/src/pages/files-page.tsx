@@ -16,6 +16,9 @@ import { Modal } from "../components/ui/Modal";
 import toast from "react-hot-toast";
 import { getApiErrorMessage } from "../api/errors";
 import { Brand } from "../components/brand";
+import { StorageUsage, storageQueryKey } from "../features/user/storage-usage";
+import { useCurrentUser } from "../features/auth/use-current-user";
+import { ProfileLink } from "../features/user/profile-link";
 
 // helpers -> cant think of anywhere else to put them
 const typeBadgeClasses: Record<FileTypeFilter, string> = {
@@ -41,8 +44,15 @@ function inferTypeFilter(mimeType: string): FileTypeFilter | undefined {
   return undefined;
 }
 
+function FileDetailLink({ id, name }: { id: number; name: string }) {
+  return <Link to={`/files/${id}`} className="group inline-flex max-w-full items-center gap-2 rounded text-slate-900 transition hover:text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+    <span className="truncate">{name}</span><span aria-hidden="true" className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-blue-700">→</span><span className="sr-only"> — open file details</span>
+  </Link>;
+}
+
 export function FilesPage() {
   const queryClient = useQueryClient();
+  const { data: user } = useCurrentUser();
   const [searchInput, setSearchInput] = useState("");
   const [type, setType] = useState<FileTypeFilter | undefined>();
   const [page, setPage] = useState(1);
@@ -60,6 +70,8 @@ export function FilesPage() {
 
   function refreshFiles() {
     void queryClient.invalidateQueries({ queryKey: ["files"] });
+    void queryClient.invalidateQueries({ queryKey: ["file"] });
+    void queryClient.invalidateQueries({ queryKey: storageQueryKey });
   }
 
   function changeSearch(value: string) {
@@ -98,10 +110,11 @@ export function FilesPage() {
           </div>
           <p className="mt-1 text-sm text-slate-600">Upload, find, and manage files in one place.</p>
         </div>
-        <Link className="rounded-md border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:cursor-pointer hover:bg-slate-100" to="/profile">Profile</Link>
+        {user && <ProfileLink userId={user.id} name={user.name} />}
       </header>
 
       <div className="mt-6"><FileUpload onUploaded={refreshFiles} /></div>
+      <div className="mt-4"><StorageUsage /></div>
       {visibleSelected.length > 0 && <div className="mt-4 flex flex-wrap items-center gap-2"><Button variant="danger" size="sm" disabled={selectionDisabled} onClick={() => setConfirmDelete(true)}>Delete selected ({visibleSelected.length})</Button><Button variant="secondary" size="sm" onClick={() => setSelected([])}>Deselect all</Button></div>}
       <Modal isOpen={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete selected files" description={`Delete ${visibleSelected.length} selected files? This cannot be undone.`}><div className="flex gap-2"><Button variant="secondary" onClick={() => setConfirmDelete(false)}>Cancel</Button><Button variant="danger" disabled={selectionDisabled || visibleSelected.length === 0} isLoading={bulkDelete.isPending} onClick={() => bulkDelete.mutate(visibleSelected)}>Delete</Button></div></Modal>
 
@@ -153,7 +166,7 @@ export function FilesPage() {
             <div className="divide-y divide-slate-200 md:hidden">
               <label className="flex items-center gap-3 px-4 py-3 text-sm text-slate-700"><input type="checkbox" disabled={selectionDisabled} checked={files.length > 0 && files.every((file) => selected.includes(file.id))} onChange={(event) => setSelected((current) => event.target.checked ? [...new Set([...current, ...files.map((file) => file.id)])] : current.filter((id) => !files.some((file) => file.id === id)))} />Select all on this page</label>
               {files.map((file) => <article className="p-4" key={file.id}>
-                <div className="flex items-start gap-3"><input className="mt-1" aria-label={`Select ${file.filename}`} type="checkbox" disabled={selectionDisabled} checked={selected.includes(file.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, file.id] : current.filter((id) => id !== file.id))} /><div className="min-w-0"><h2 className="break-all text-sm font-semibold text-slate-900">{file.filename}</h2><div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600"><TypeBadge mimeType={file.mimeType} type={inferTypeFilter(file.mimeType)} /><span>{formatFileSize(file.size)}</span><span>·</span><span>{formatDate(file.createdAt)}</span></div></div></div>
+                <div className="flex items-start gap-3"><input className="mt-1" aria-label={`Select ${file.filename}`} type="checkbox" disabled={selectionDisabled} checked={selected.includes(file.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, file.id] : current.filter((id) => id !== file.id))} /><div className="min-w-0"><h2 className="text-sm font-semibold text-slate-900"><FileDetailLink id={file.id} name={file.filename} /></h2><div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600"><TypeBadge mimeType={file.mimeType} type={inferTypeFilter(file.mimeType)} /><span>{formatFileSize(file.size)}</span><span>·</span><span>{formatDate(file.createdAt)}</span></div></div></div>
                 <div className="mt-3"><FileActions file={file} onChanged={refreshFiles} /></div>
               </article>)}
             </div>
@@ -168,7 +181,7 @@ export function FilesPage() {
                 {files.map((file) => (
                   <tr className="transition-colors hover:bg-blue-50/60" key={file.id}>
                     <td className="px-5"><input aria-label={`Select ${file.filename}`} type="checkbox" disabled={selectionDisabled} checked={selected.includes(file.id)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, file.id] : current.filter((id) => id !== file.id))} /></td>
-                    <td className="max-w-xs truncate px-5 py-4 text-sm font-medium text-slate-900" title={file.filename}>{file.filename}</td>
+                    <td className="max-w-xs px-5 py-4 text-sm font-medium text-slate-900" title={file.filename}><FileDetailLink id={file.id} name={file.filename} /></td>
                     <td className="px-5 py-4"><TypeBadge mimeType={file.mimeType} type={inferTypeFilter(file.mimeType)} /></td>
                     <td className="px-5 py-4 font-mono  text-xs text-slate-600">{formatFileSize(file.size)}</td>
                     <td className="whitespace-nowrap px-5 py-4 font-mono text-xs text-slate-600">{formatDate(file.createdAt)}</td>

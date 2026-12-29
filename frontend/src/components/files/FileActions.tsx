@@ -1,6 +1,5 @@
 // src/components/files/FileActions.tsx
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Compression } from "../../features/files/compression";
 import { deleteFile, getFileStreamUrl, renameFile, type UserFile } from "../../api/files";
 import { useMutation } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -99,7 +98,6 @@ export default function FileActions({ file, onChanged }: { file: UserFile; onCha
   return (
     <>
       <div className="flex items-center justify-end gap-0.5">
-        {file.mimeType.startsWith("image/") && <Compression file={file} onChanged={onChanged} />}
         {isViewable(file.mimeType) && (
           <ActionButton onClick={() => setIsPreviewing(true)} label="View">
             <ViewIcon />

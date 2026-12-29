@@ -1,5 +1,4 @@
 import { type ChangeEvent, useState } from "react";
-import type { RegisterFormValues } from "../../features/auth/auth-schemas";
 
 function EyeIcon() {
   return (
@@ -22,7 +21,7 @@ function EyeOffIcon() {
 
 export default function TextField({ label, name, value, error, type = "text", autoComplete, onChange }: {
   label: string;
-  name: keyof RegisterFormValues;
+  name: string;
   value: string;
   error?: string;
   type?: "text" | "email" | "password";

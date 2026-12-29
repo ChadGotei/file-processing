@@ -7,8 +7,11 @@ import { SessionState } from "../features/auth/session-state";
 import { useCurrentUser } from "../features/auth/use-current-user";
 import { Button } from "../components/ui/Button";
 import { formatDate } from "../utils/file-utils";
-import { getInitials } from "../utils/utils";
 import { Brand } from "../components/brand";
+import { AvatarManager } from "../features/user/avatar-manager";
+import { NameForm } from "../features/user/name-form";
+import { PasswordForm } from "../features/user/password-form";
+import { StorageUsage } from "../features/user/storage-usage";
 
 
 export function ProfilePage() {
@@ -33,17 +36,8 @@ export function ProfilePage() {
   return (
     <section className="mx-auto max-w-2xl flex flex-col justify-center min-h-[40vh] md:min-h-auto mt-0 md:mt-8">
       <div className="mb-5"><Brand /></div>
-      <header className="flex items-start justify-between border-b border-slate-200 pb-5">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
         <div className="flex items-center gap-3.5">
-          {/* <span className="flex h-11 w-11 items-center justify-center rounded-full bg-cyan-500 text-sm font-semibold text-white">
-            {getInitials(user.name)}
-          </span> */}
-          <img
-            src="https://lh3.googleusercontent.com/d/10neuFyK1z7FBVnyt7D8bxJuyndOU1JHY=w256"
-            referrerPolicy="no-referrer"
-            className="h-20 w-20 rounded-full object-cover"
-            alt="Profile"
-          />
           <div>
             <p className="text-xs font-medium text-slate-500">Your account</p>
             <h1 className="mt-0.5 text-lg font-semibold tracking-tight text-slate-900">{user.name}</h1>
@@ -72,6 +66,13 @@ export function ProfilePage() {
           <dd className="font-mono text-sm text-slate-600">{formatDate(user.createdAt)}</dd>
         </div>
       </dl>
+
+      <div className="mt-6 space-y-5">
+        <AvatarManager userId={user.id} name={user.name} />
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><h2 className="font-semibold text-slate-900">Update name</h2><NameForm user={user} /></section>
+        <StorageUsage />
+        <PasswordForm />
+      </div>
 
       {logoutErrorMessage && <p className="mt-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800" role="alert">{logoutErrorMessage}</p>}
     </section>

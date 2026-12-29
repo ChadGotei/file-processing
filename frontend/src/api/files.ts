@@ -33,6 +33,11 @@ export async function getFiles(params: FileListParams) {
   return response.data;
 }
 
+export async function getFile(fileId: number) {
+  const response = await api.get<{ message: string; data: UserFile }>(`/file/${fileId}/res`);
+  return response.data.data;
+}
+
 export async function uploadFile(file: File, fileName: string, onProgress?: (percent: number) => void) {
   const formData = new FormData();
   formData.append("file", file);
