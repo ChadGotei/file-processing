@@ -43,6 +43,13 @@
       "when": 1798391482761,
       "tag": "0005_third_iron_monger",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798566444871,
+      "tag": "0006_powerful_groot",
+      "breakpoints": true
     }
   ]
 }

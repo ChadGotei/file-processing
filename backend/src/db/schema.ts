@@ -1,4 +1,5 @@
 import { relations } from "drizzle-orm";
+import { type AnyPgColumn } from "drizzle-orm/pg-core";
 import {
     pgTable,
     serial,
@@ -45,9 +46,10 @@ export const files = pgTable("files", {
         length: 255,
     }).notNull(),
 
-    // orignalFilename: varchar("orignal_filename", {
-    //     length: 255
-    // }),
+    folderId: integer("folder_id")
+        .references(() => folders.id, {
+            onDelete: "set null"
+        }),
 
     mimeType: varchar("mime_type", {
         length: 100,
@@ -64,9 +66,39 @@ export const files = pgTable("files", {
         .notNull(),
 });
 
-//! Relations
+
+export const folders = pgTable("folders", {
+    id: serial("id").primaryKey(),
+
+    name: varchar("name", {
+        length: 255
+    }).notNull(),
+
+    ownerId: integer("owner_id")
+        .notNull()
+        .references(() => users.id, {
+            onDelete: "cascade"
+        }),
+
+    parentId: integer("parent_id")
+        .references((): AnyPgColumn => folders.id, {
+            onDelete: "cascade"
+        }),
+
+    createdAt: timestamp("created_at")
+        .defaultNow()
+        .notNull(),
+
+    updatedAt: timestamp("updated_at")
+        .defaultNow()
+        .notNull()
+        .$onUpdate(() => new Date())
+})
+
+//? while references are db level relations these "relations" are orm level which helps us in fetching queries and stuff
 export const usersRelations = relations(users, ({ many }) => ({
     files: many(files),
+    folders: many(folders)
 }));
 
 export const filesRelations = relations(files, ({ one }) => ({
@@ -74,4 +106,28 @@ export const filesRelations = relations(files, ({ one }) => ({
         fields: [files.ownerId],
         references: [users.id],
     }),
+
+    folder: one(folders, {
+        fields: [files.folderId],
+        references: [folders.id]
+    })
+}));
+
+export const foldersRelations = relations(folders, ({ one, many }) => ({
+    owner: one(users, {
+        fields: [folders.ownerId],
+        references: [users.id]
+    }),
+
+    parent: one(folders, {
+        fields: [folders.parentId],
+        references: [folders.id],
+        relationName: "folderHierarchy"
+    }),
+
+    subfolders: many(folders, {
+        relationName: "folderHierarchy"
+    }),
+
+    files: many(files)
 }));
