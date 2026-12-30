@@ -1,0 +1,1 @@
+ALTER TABLE "folders" ADD COLUMN "desc" varchar(512);

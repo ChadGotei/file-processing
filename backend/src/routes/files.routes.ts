@@ -12,7 +12,6 @@ router.post("/upload-file",
     protectedRoute,
     upload.single("file"),
     validateFileType,   // to prevent uploading weird files such as .mp4, .bin etc
-    validate(fileSchema.uploadFileSchema),
     checkStorage,
     uploadFile);
 

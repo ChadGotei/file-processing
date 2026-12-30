@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db } from "../db";
 import { files } from "../db/schema";
 import { AppError } from "../errors/AppError";
@@ -86,7 +86,8 @@ export const compressSingleFile = async (
 
     const filename = await getAvailableFilename(
         userId,
-        `${name}-compressed`
+        `${name}-compressed`,
+        file.folderId
     );
 
     const driveUploadedFile = await uploadToDriveViaBuffer(
@@ -107,6 +108,7 @@ export const compressSingleFile = async (
             driveFileId: driveUploadedFile.id,
             // filename: file.filename,
             filename,
+            folderId: file.folderId,
             mimeType: outputMimeType,
             size: Number(driveUploadedFile.size),
         })
@@ -120,7 +122,8 @@ export const compressSingleFile = async (
 
 const getAvailableFilename = async (
     userId: number,
-    name: string
+    name: string,
+    folderId: number | null
 ) => {
     let filename = name;
     let count = 1;
@@ -132,6 +135,7 @@ const getAvailableFilename = async (
             .where(
                 and(
                     eq(files.ownerId, userId),
+                    folderId === null ? isNull(files.folderId) : eq(files.folderId, folderId),
                     eq(files.filename, filename)
                 )
             )

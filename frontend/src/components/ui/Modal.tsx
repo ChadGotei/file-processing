@@ -8,9 +8,10 @@ type ModalProps = {
   description?: string;
   children: ReactNode;
   wide?: boolean;
+  medium?: boolean;
 };
 
-export function Modal({ isOpen, onClose, title, description, children, wide = false }: ModalProps) {
+export function Modal({ isOpen, onClose, title, description, children, wide = false, medium = false }: ModalProps) {
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -60,7 +61,7 @@ export function Modal({ isOpen, onClose, title, description, children, wide = fa
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className={`max-h-[90vh] w-full ${wide ? "max-w-5xl" : "max-w-sm"} overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-xl outline-none`}
+        className={`max-h-[90vh] w-full ${wide ? "max-w-5xl" : medium ? "max-w-xl" : "max-w-sm"} overflow-y-auto rounded-xl border border-slate-200 bg-white p-6 shadow-xl outline-none`}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <h2 id={titleId} className="text-lg font-semibold tracking-tight text-slate-900">{title}</h2>

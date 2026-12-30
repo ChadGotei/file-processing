@@ -7,6 +7,7 @@ import compressionQueue, { withCompressionQueue } from "../queues/compression.qu
 
 import { getFileExtension } from "../utils/misc";
 import { getPagination } from "../utils/pagination";
+import { fileSchema } from "../schemas/files.schema";
 
 export const uploadFile = asyncHandler(async (req, res) => {
     const file = req.file;
@@ -37,23 +38,27 @@ export const getAllUserFiles = asyncHandler(async (req, res) => {
     const typeQuery =
         (typeof req.query.type === "string" && fileType.includes(req.query.type)) ? req.query.type : null;
 
+    const folderQuery = fileSchema.folderQuerySchema.safeParse(req.query.folderId);
+    if (!folderQuery.success) throw new AppError("Invalid folder ID", 400);
+
     const files = await getUserFiles(
         req.user!.id,
         paginationQuery,
         searchQuery,
-        typeQuery
+        typeQuery,
+        folderQuery.data
     );
 
     res.status(200).json({
         message: "User files fetched successfully",
 
         metadata: {
-            total: files.length,
+            total: files.total,
             page: paginationQuery.page,
             limit: paginationQuery.limit
         },
 
-        data: files,
+        data: files.data,
     });
 });
 

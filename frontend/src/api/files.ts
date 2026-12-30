@@ -5,6 +5,7 @@ export type FileTypeFilter = "pdf" | "docs" | "img";
 export type UserFile = {
   id: number;
   filename: string;
+  folderId: number | null;
   mimeType: string;
   size: number;
   driveFileId: string;
@@ -26,6 +27,7 @@ export type FileListParams = {
   limit: number;
   search?: string;
   type?: FileTypeFilter;
+  folderId?: number | "root";
 };
 
 export async function getFiles(params: FileListParams) {
@@ -38,12 +40,13 @@ export async function getFile(fileId: number) {
   return response.data.data;
 }
 
-export async function uploadFile(file: File, fileName: string, onProgress?: (percent: number) => void) {
+export async function uploadFile(file: File, fileName: string, onProgress?: (percent: number) => void, signal?: AbortSignal, folderId?: number | null) {
   const formData = new FormData();
   formData.append("file", file);
   formData.append("fileName", fileName);
+  if (folderId != null) formData.append("folderId", String(folderId));
 
-  await api.post("/file/upload-file", formData, { onUploadProgress: (event) => { if (event.total) onProgress?.(Math.round(event.loaded / event.total * 100)); } });
+  await api.post("/file/upload-file", formData, { signal, onUploadProgress: (event) => { if (event.total) onProgress?.(Math.floor(event.loaded / event.total * 100)); } });
 }
 
 export async function renameFile(fileId: number, fileName: string) {

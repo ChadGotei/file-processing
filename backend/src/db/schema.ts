@@ -74,6 +74,10 @@ export const folders = pgTable("folders", {
         length: 255
     }).notNull(),
 
+    desc: varchar("desc", {
+        length: 512
+    }),
+
     ownerId: integer("owner_id")
         .notNull()
         .references(() => users.id, {
@@ -94,6 +98,7 @@ export const folders = pgTable("folders", {
         .notNull()
         .$onUpdate(() => new Date())
 })
+
 
 //? while references are db level relations these "relations" are orm level which helps us in fetching queries and stuff
 export const usersRelations = relations(users, ({ many }) => ({

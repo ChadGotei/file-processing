@@ -1,6 +1,6 @@
-import { and, desc, eq, ilike, inArray, or, SQL } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, isNull, or, SQL } from "drizzle-orm";
 import { db } from "../db";
-import { files } from "../db/schema";
+import { files, folders } from "../db/schema";
 import { AppError } from "../errors/AppError";
 import { uploadFileDto } from "../schemas/files.schema";
 import { deleteFromDrive, renameFilenameFromDrive, uploadToDrive } from "./googleDrive.services";
@@ -12,6 +12,10 @@ export const uploadFileService = async (
     file: Express.Multer.File,
     userId: number,
 ) => {
+    if (body.folderId !== undefined) {
+        await validateFolderOwnership(userId, body.folderId);
+    }
+
     const uploadedFile = await uploadToDrive(
         file,
         body.fileName
@@ -37,6 +41,7 @@ export const uploadFileService = async (
             ownerId: userId,
             driveFileId: uploadedFile.id,
             filename: uploadedFile.name,
+            folderId: body.folderId ?? null,
             mimeType: uploadedFile.mimeType,
             size: Number(uploadedFile.size),
         }).returning({
@@ -44,6 +49,7 @@ export const uploadFileService = async (
             userId: files.ownerId,
             driveFileId: files.driveFileId,
             name: files.filename,
+            folderId: files.folderId,
             mimeType: files.mimeType,
             size: files.size,
             createdAt: files.createdAt,
@@ -58,13 +64,21 @@ export const getUserFiles = async (
     userId: number,
     paginatedQuery: paginationMetadata,
     searchQuery: string | null,
-    typeQuery: string | null
+    typeQuery: string | null,
+    folderQuery?: number | "root"
 ) => {
     const { offset, limit } = paginatedQuery;
 
     const conditions: SQL[] = [
         eq(files.ownerId, userId)
     ];
+
+    if (typeof folderQuery === "number") {
+        await validateFolderOwnership(userId, folderQuery);
+        conditions.push(eq(files.folderId, folderQuery));
+    } else if (folderQuery === "root") {
+        conditions.push(isNull(files.folderId));
+    }
 
     if (searchQuery) {
         conditions.push(
@@ -78,20 +92,25 @@ export const getUserFiles = async (
         conditions.push(typeCondition);
     }
 
-    return await db
+    const where = and(...conditions);
+    const data = await db
         .select({
             id: files.id,
             filename: files.filename,
+            folderId: files.folderId,
             mimeType: files.mimeType,
             size: files.size,
             driveFileId: files.driveFileId,
             createdAt: files.createdAt,
         })
         .from(files)
-        .where(and(...conditions))
+        .where(where)
         .limit(limit)
         .offset(offset)
         .orderBy(desc(files.createdAt));
+
+    const [total] = await db.select({ value: count() }).from(files).where(where);
+    return { data, total: total.value };
 };
 
 export const getSingleUserFile = async (userId: number, file_id: number) => {
@@ -100,6 +119,7 @@ export const getSingleUserFile = async (userId: number, file_id: number) => {
             id: files.id,
             userId: files.ownerId,
             filename: files.filename,
+            folderId: files.folderId,
             mimeType: files.mimeType,
             size: files.size,
             driveFileId: files.driveFileId,
@@ -144,6 +164,14 @@ export const deleteSingleUserFile = async (
     await db
         .delete(files)
         .where(eq(files.id, file.id));
+};
+
+const validateFolderOwnership = async (userId: number, folderId: number) => {
+    const [folder] = await db.select({ id: folders.id }).from(folders)
+        .where(and(eq(folders.id, folderId), eq(folders.ownerId, userId)))
+        .limit(1);
+
+    if (!folder) throw new AppError("Folder not found", 404);
 };
 
 // should be a transactions ig

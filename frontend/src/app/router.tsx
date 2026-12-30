@@ -25,6 +25,7 @@ export const router = createBrowserRouter([
         element: <ProtectedRoute />,
         children: [
           { path: "files", element: <FilesPage /> },
+          { path: "folders/:folderId", element: <FilesPage /> },
           { path: "files/:fileId", element: <FileDetailPage /> },
           { path: "profile", element: <ProfilePage /> },
         ],

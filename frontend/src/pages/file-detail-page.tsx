@@ -13,6 +13,8 @@ import { FilePreview } from "../features/files/file-preview";
 import { fileTypeLabel, formatDate, formatFileSize } from "../utils/file-utils";
 import { isViewable } from "../utils/utils";
 import { storageQueryKey } from "../features/user/storage-usage";
+import { folderPath, invalidateDirectory } from "../features/folders/use-directory";
+import { MoveFile } from "../features/folders/move-file";
 
 export function FileDetailPage() {
   const { fileId = "" } = useParams();
@@ -25,22 +27,22 @@ export function FileDetailPage() {
   const { data: file, error, isPending, refetch } = useQuery({ queryKey: ["file", id], queryFn: () => getFile(id), enabled: validId, retry: false });
   const deletion = useMutation({ mutationFn: () => deleteFile(id), onSuccess: () => {
     void queryClient.invalidateQueries({ queryKey: ["file", id], refetchType: "none" });
-    void queryClient.invalidateQueries({ queryKey: ["files"] });
+    invalidateDirectory(queryClient, file?.folderId ?? null);
     void queryClient.invalidateQueries({ queryKey: storageQueryKey });
     toast.success("File deleted.");
-    navigate("/files", { replace: true });
+    navigate(folderPath(file?.folderId ?? null), { replace: true });
   } });
 
   return <section className="mx-auto max-w-6xl">
     <Brand />
-    <Link to="/files" className="mt-5 inline-block text-sm font-medium text-slate-600 underline underline-offset-4">← Back to files</Link>
+    <Link to={folderPath(file?.folderId ?? null)} className="mt-5 inline-block text-sm font-medium text-slate-600 underline underline-offset-4">← Back to files</Link>
     {!validId ? <p role="alert" className="mt-6 text-sm text-red-700">Invalid file address.</p>
       : isPending ? <LoadingState message="Loading file" />
       : error || !file ? <div className="mt-6 rounded-xl border border-slate-200 bg-white p-6"><p role="alert" className="text-sm text-slate-600">Unable to load this file. It may no longer exist, or you may not have access.</p><Button className="mt-4" size="sm" variant="secondary" onClick={() => void refetch()}>Try again</Button></div>
       : <>
         <header className="mt-6 flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
           <div className="min-w-0"><p className="text-sm font-medium text-slate-500">File details</p><h1 className="mt-1 break-all text-2xl font-semibold tracking-tight text-slate-900">{file.filename}</h1><p className="mt-2 text-sm text-slate-600">{fileTypeLabel(file.mimeType)} · {formatFileSize(file.size)} · Uploaded {formatDate(file.createdAt)}</p></div>
-          <div className="flex flex-wrap gap-2">{isViewable(file.mimeType) && <Button size="sm" variant="secondary" onClick={() => setPreviewOpen(true)}>View file</Button>}<a href={getFileStreamUrl(file.id, "download")} className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-900 hover:bg-slate-50">Download</a><Button size="sm" variant="danger" onClick={() => { deletion.reset(); setConfirmDelete(true); }}>Delete</Button></div>
+          <div className="flex flex-wrap items-center gap-2">{isViewable(file.mimeType) && <Button size="sm" variant="secondary" onClick={() => setPreviewOpen(true)}>View file</Button>}<a href={getFileStreamUrl(file.id, "download")} className="inline-flex items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-900 hover:bg-slate-50">Download</a><MoveFile file={file} /><Button size="sm" variant="danger" onClick={() => { deletion.reset(); setConfirmDelete(true); }}>Delete</Button></div>
         </header>
         <section className="mt-7" aria-labelledby="operations-heading"><h2 id="operations-heading" className="text-lg font-semibold text-slate-900">Operations</h2><p className="mt-1 text-sm text-slate-600">Choose an operation for this file.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

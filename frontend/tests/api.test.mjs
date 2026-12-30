@@ -2,7 +2,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 
-const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' });
 after(() => server.close());
 const { api } = await server.ssrLoadModule('/src/api/http.ts');
 const auth = await server.ssrLoadModule('/src/api/auth.ts');
@@ -10,6 +10,8 @@ const files = await server.ssrLoadModule('/src/api/files.ts');
 const errors = await server.ssrLoadModule('/src/api/errors.ts');
 const polling = await server.ssrLoadModule('/src/features/files/use-compression-job.ts');
 const user = await server.ssrLoadModule('/src/api/user.ts');
+const folders = await server.ssrLoadModule('/src/api/folders.ts');
+const directory = await server.ssrLoadModule('/src/features/folders/use-directory.ts');
 
 test('authentication sends credentials and reads the cookie-session response', async () => {
   api.defaults.adapter = async (config) => {
@@ -44,6 +46,82 @@ test('file details use the existing metadata endpoint', async () => {
     return { data: { message: 'User files fetched successfully', data: { id: 7, filename: 'image.png' } }, status: 200, statusText: 'OK', headers: {}, config };
   };
   assert.equal((await files.getFile(7)).filename, 'image.png');
+});
+
+test('single-file upload sends multipart data and passes progress and abort signal', async () => {
+  const file = new File(['data'], 'sample.png', { type: 'image/png' });
+  const controller = new AbortController();
+  let progress;
+  api.defaults.adapter = async (config) => {
+    assert.equal(config.url, '/file/upload-file');
+    assert.equal(config.method, 'post');
+    assert.equal(config.signal, controller.signal);
+    assert.equal(config.data.get('file'), file);
+    assert.equal(config.data.get('fileName'), 'renamed');
+    config.onUploadProgress({ loaded: 99, total: 100 });
+    return { data: {}, status: 201, statusText: 'Created', headers: {}, config };
+  };
+  await files.uploadFile(file, 'renamed', (value) => { progress = value; }, controller.signal);
+  assert.equal(progress, 99);
+});
+
+test('folder API uses the existing root, nested, breadcrumb, and mutation contracts', async () => {
+  const requests = [];
+  api.defaults.adapter = async (config) => {
+    requests.push(config);
+    const data = config.url?.endsWith('/breadcrumbs') ? { data: [{ id: 3, name: 'Work' }] } : { data: { currentFolder: null, subfolders: [], files: [] } };
+    return { data, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  await folders.getFolderContents(null);
+  await folders.getFolderContents(3);
+  assert.deepEqual(await folders.getBreadcrumbs(3), [{ id: 3, name: 'Work' }]);
+  await folders.createFolder('Notes', 'Description', null);
+  await folders.createFolder('Nested', null, 3);
+  await folders.renameFolder(3, 'New name');
+  await folders.moveFile(7, null);
+  await folders.moveFile(7, 3);
+  await folders.deleteFolder(3);
+  assert.deepEqual(requests.map((request) => [request.method, request.url]), [
+    ['get', '/folder/contents'], ['get', '/folder/3/contents'], ['post', '/folder/3/breadcrumbs'],
+    ['post', '/folder/'], ['post', '/folder/'], ['patch', '/folder/rename/3'],
+    ['post', '/folder/7/move'], ['post', '/folder/7/move'], ['delete', '/folder/3']
+  ]);
+  assert.deepEqual(JSON.parse(requests[3].data), { name: 'Notes', desc: 'Description', parentId: null });
+  assert.deepEqual(JSON.parse(requests[4].data), { name: 'Nested', desc: null, parentId: 3 });
+  assert.deepEqual(JSON.parse(requests[5].data), { name: 'New name' });
+  assert.deepEqual(JSON.parse(requests[6].data), { folderId: null });
+  assert.deepEqual(JSON.parse(requests[7].data), { folderId: 3 });
+  assert.ok(requests.every((request) => request.withCredentials));
+});
+
+test('file list queries and invalidation target the selected directory', async () => {
+  const requested = [];
+  api.defaults.adapter = async (config) => {
+    requested.push(config.params);
+    return { data: { data: [], metadata: { total: 0, page: 1, limit: 10 } }, status: 200, statusText: 'OK', headers: {}, config };
+  };
+  await files.getFiles({ page: 1, limit: 10, folderId: 'root' });
+  await files.getFiles({ page: 2, limit: 10, folderId: 3, search: 'a', type: 'img' });
+  assert.deepEqual(requested, [{ page: 1, limit: 10, folderId: 'root' }, { page: 2, limit: 10, folderId: 3, search: 'a', type: 'img' }]);
+  assert.equal(directory.folderPath(null), '/files');
+  assert.equal(directory.folderPath(3), '/folders/3');
+  const invalidations = [];
+  directory.invalidateDirectory({ invalidateQueries: (options) => { invalidations.push(options); } }, 3);
+  assert.deepEqual(invalidations[0].queryKey, ['directory', 3]);
+  assert.equal(invalidations[1].predicate({ queryKey: ['files', { folderId: 3 }] }), true);
+  assert.equal(invalidations[1].predicate({ queryKey: ['files', { folderId: 'root' }] }), false);
+});
+
+test('upload passes a folder ID only for nested destinations', async () => {
+  const file = new File(['data'], 'sample.png', { type: 'image/png' });
+  const folderIds = [];
+  api.defaults.adapter = async (config) => {
+    folderIds.push(config.data.get('folderId'));
+    return { data: {}, status: 201, statusText: 'Created', headers: {}, config };
+  };
+  await files.uploadFile(file, 'sample', undefined, undefined, 3);
+  await files.uploadFile(file, 'sample', undefined, undefined, null);
+  assert.deepEqual(folderIds, ['3', null]);
 });
 
 test('compression submits quality and reads successive real job states', async () => {

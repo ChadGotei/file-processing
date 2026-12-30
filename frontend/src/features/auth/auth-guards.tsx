@@ -3,6 +3,7 @@ import { Navigate, Outlet } from "react-router-dom";
 import { SessionState } from "./session-state";
 import { useCurrentUser } from "./use-current-user";
 import { JobsProvider } from "../files/jobs";
+import { UploadsProvider } from "../files/uploads";
 
 function isUnauthorized(error: Error | null) {
   return error instanceof AxiosError && error.response?.status === 401;
@@ -27,7 +28,7 @@ export function ProtectedRoute() {
   if (isUnauthorized(error) || !user && !error) return <Navigate replace to="/login" />;
   if (error) return <SessionCheckError onRetry={() => void refetch()} />;
 
-  return <JobsProvider key={user.id}><Outlet /></JobsProvider>;
+  return <UploadsProvider key={user.id}><JobsProvider><Outlet /></JobsProvider></UploadsProvider>;
 }
 
 export function PublicOnlyRoute() {

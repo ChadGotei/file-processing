@@ -8,6 +8,7 @@ import type { JobRecord } from "./jobs";
 import { useCompressionJob } from "./use-compression-job";
 import { LoadingState } from "../../components/ui/loading-state";
 import { storageQueryKey } from "../user/storage-usage";
+import { invalidateDirectory } from "../folders/use-directory";
 
 type Props = { job: JobRecord; onDismiss: (id: string) => void; onCompleted: (id: string) => void; onQueuedChange: (id: string, queued: boolean) => void };
 
@@ -26,10 +27,11 @@ export function JobItem({ job, onDismiss, onCompleted, onQueuedChange }: Props) 
   useEffect(() => {
     if (data?.status === "completed" && getApiErrorStatus(status.error) !== 404) {
       onCompleted(job.id);
-      void queryClient.invalidateQueries({ queryKey: ["files"] });
+      if (data.result) invalidateDirectory(queryClient, data.result.folderId ?? null);
+      else void queryClient.invalidateQueries({ queryKey: ["files"] });
       void queryClient.invalidateQueries({ queryKey: storageQueryKey });
     }
-  }, [data?.status, status.error, job.id, onCompleted, queryClient]);
+  }, [data?.status, data?.result, status.error, job.id, onCompleted, queryClient]);
 
   useEffect(() => { if (data) onQueuedChange(job.id, queued); }, [data, job.id, queued, onQueuedChange]);
   useEffect(() => {
